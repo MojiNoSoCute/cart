@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <!-- HTML Document Setup -->
+    <!-- UTF-8 encoding ensures proper character display across different languages -->
+    <meta charset="UTF-8" />
+    <!-- Viewport meta tag for responsive design on mobile devices -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shopping Cart</title>
+
+    <!-- External Dependencies -->
+    <!-- Bootstrap 3.3.7 CSS framework for responsive grid, styling, and modal components -->
+    <link
+      rel="stylesheet"
+      href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css"
+    />
+    <!-- Vue.js 2.6.14 - Progressive JavaScript framework for reactive UI components -->
+    <script src="https://unpkg.com/vue@2.6.14/dist/vue.js"></script>
+    <!-- jQuery 3.2.1 - Required dependency for Bootstrap modal functionality -->
+    <script src="https://code.jquery.com/jquery-3.2.1.slim.min.js"></script>
+    <!-- Bootstrap 3.3.7 JavaScript for modal dialogs and interactive components -->
+    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
+  </head>
+
+  <style>
+    /* ===========================================
+       MAIN LAYOUT AND CONTAINER STYLES
+       =========================================== */
+
+    /* Main application container - centers content and provides consistent spacing */
+    .container {
+      padding: 20px; /* Internal spacing around all content */
+      max-width: 600px; /* Limit width for better readability on large screens */
+    }
+
+    /* ===========================================
+       CART TABLE SPECIFIC STYLES
+       =========================================== */
+
+    /* Quantity input fields in the cart table */
+    .input-qty {
+      width: 60px; /* Fixed width for consistent appearance */
+      float: right; /* Align to right side of the table cell */
+    }
+
+    /* Ensure all cart table cells are vertically centered for better alignment */
+    .table-cart > tr > td {
+      vertical-align: middle !important; /* Override Bootstrap's default alignment */
+    }
+
+    /* ===========================================
+       PRODUCT DISPLAY CARD STYLES
+       =========================================== */
+
+    /* Individual product card container */
+    .product-item {
+      margin-bottom: 20px; /* Space between product cards */
+      padding: 15px; /* Internal spacing within each card */
+      border: 1px solid #ddd; /* Light gray border */
+      border-radius: 5px; /* Rounded corners for modern look */
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* Subtle shadow for depth */
+    }
+
+    /* Product images within cards */
+    .product-item img {
+      margin-bottom: 10px; /* Space between image and title */
+      border-radius: 3px; /* Slightly rounded image corners */
+    }
+
+    /* Add to cart button styling */
+    .cart-button {
+      margin-top: 10px; /* Space above the button */
+      width: 100%; /* Full width for better mobile experience */
+    }
+
+    /* Product price highlighting */
+    .product-price {
+      color: #007bff; /* Bootstrap primary blue color */
+      font-weight: bold; /* Bold text to emphasize price */
+    }
+
+    /* ===========================================
+       PAYMENT MODAL SPECIFIC STYLES
+       =========================================== */
+
+    /* Order summary section background and spacing */
+    .order-summary {
+      background-color: #f8f9fa; /* Light gray background to distinguish summary */
+      padding: 15px; /* Internal spacing */
+      border-radius: 5px; /* Rounded corners */
+      margin-bottom: 15px; /* Space below the summary box */
+    }
+
+    /* Individual order item row layout using flexbox */
+    .order-item {
+      display: flex; /* Flexible box layout for item distribution */
+      justify-content: space-between; /* Distribute items with space between them */
+      margin-bottom: 8px; /* Space between order items */
+      padding: 5px 0; /* Vertical padding for each item */
+    }
+
+    /* Product name styling in order summary */
+    .order-item .item-name {
+      flex: 1; /* Take up available space */
+      font-weight: 500; /* Medium font weight for readability */
+    }
+
+    /* Quantity and unit price details */
+    .order-item .item-details {
+      flex: 1; /* Equal space allocation */
+      text-align: center; /* Center align for better presentation */
+      color: #666; /* Subtle gray color for secondary information */
+      font-size: 0.9em; /* Slightly smaller font for details */
+    }
+
+    /* Total price for each line item */
+    .order-item .item-total {
+      font-weight: bold; /* Bold to emphasize the total */
+      color: #007bff; /* Blue color to match theme */
+    }
+
+    /* Grand total section at bottom of order summary */
+    .total-section {
+      border-top: 2px solid #dee2e6; /* Visual separator line */
+      padding-top: 10px; /* Space above the total */
+      margin-top: 10px; /* Additional margin for separation */
+      font-size: 1.1em; /* Larger font to emphasize grand total */
+    }
+
+    /* Success confirmation icon spacing */
+    .success-icon {
+      margin-bottom: 20px; /* Space below success icon */
+    }
+
+    /* Payment modal width override for better form layout */
+    #paymentModal .modal-dialog {
+      max-width: 700px; /* Wider than default to accommodate two-column layout */
+    }
+
+    /* Payment form label styling for better visibility */
+    .form-group label {
+      font-weight: 500; /* Medium weight for form labels */
+      color: #333; /* Dark gray color for good contrast */
+    }
+  </style>
+
+  <body>
+    <!-- ===========================================
+         MAIN APPLICATION CONTAINER
+         =========================================== -->
+
+    <!-- Vue.js application root element - all reactive components are contained within this div -->
+    <!-- The 'container' class provides Bootstrap styling and our custom CSS -->
+    <div id="app" class="container">
+      <!-- Header Section with Cart Button -->
+      <!-- Bootstrap 'text-right' class aligns the cart button to the right -->
+      <div class="text-right">
+        <!-- Cart trigger button that opens the cart modal -->
+        <!-- data-toggle and data-target are Bootstrap attributes for modal functionality -->
+        <!-- {{totalItems}} is Vue.js interpolation syntax that displays reactive data -->
+        <button
+          class="btn btn-primary"
+          data-toggle="modal"
+          data-target="#cartModal"
+        >
+          Cart ({{totalItems}})
+        </button>
+      </div>
+
+      <!-- ===========================================
+           SHOPPING CART MODAL DIALOG
+           =========================================== -->
+
+      <!-- Bootstrap modal for displaying cart contents -->
+      <!-- 'fade' class provides smooth show/hide animation -->
+      <!-- tabindex="-1" removes the modal from tab navigation flow -->
+      <div
+        class="modal fade"
+        id="cartModal"
+        tabindex="-1"
+        role="dialog"
+        aria-labelledby="myModalLabel"
+      >
+        <!-- Modal dialog container -->
+        <div class="modal-dialog" role="document">
+          <!-- Modal content wrapper -->
+          <div class="modal-content">
+            <!-- Modal Header with title and close button -->
+            <div class="modal-header">
+              <!-- Close button (X) in top-right corner -->
+              <!-- data-dismiss="modal" is Bootstrap attribute to close modal on click -->
+              <button
+                type="button"
+                class="close"
+                data-dismiss="modal"
+                aria-label="Close"
+              >
+                <!-- &times; HTML entity for multiplication sign (×) used as close icon -->
+                <span aria-hidden="true">&times;</span>
+              </button>
+              <!-- Modal title -->
+              <h4 class="modal-title" id="myModalLabel">Cart</h4>
+            </div>
+            <!-- Modal Body containing the shopping cart component -->
+            <div class="modal-body">
+              <!-- Vue.js shopping-cart component with inline template -->
+              <!-- inline-template allows the component to use the HTML below as its template -->
+              <!-- :items="cartItems" passes the cartItems array as a prop to the component -->
+              <shopping-cart inline-template :items="cartItems">
+                <div>
+                  <!-- Cart items table using Bootstrap table classes -->
+                  <!-- 'table-cart' is our custom CSS class for additional styling -->
+                  <table class="table table-cart">
+                    <!-- Loop through each cart item using Vue.js v-for directive -->
+                    <!-- (item, index) provides both the item object and its array index -->
+                    <!-- :key="item.id" provides unique identifier for Vue's reactivity system -->
+                    <tr v-for="(item, index) in items" :key="item.id">
+                      <!-- Product name column -->
+                      <td>{{item.title}}</td>
+
+                      <!-- Quantity input column with fixed width -->
+                      <td style="width: 120px">
+                        QTY:
+                        <!-- v-model.number creates two-way data binding with automatic number conversion -->
+                        <!-- min="1" ensures users cannot enter quantities less than 1 -->
+                        <input
+                          v-model.number="item.qty"
+                          class="form-control input-qty"
+                          type="number"
+                          min="1"
+                        />
+                      </td>
+
+                      <!-- Line total column (price × quantity) -->
+                      <!-- | formatCurrency applies a Vue filter to format the number as currency -->
+                      <td class="text-right">
+                        ${{ (item.price * item.qty) | formatCurrency }}
+                      </td>
+
+                      <!-- Remove item button column -->
+                      <td>
+                        <!-- @click is Vue.js event listener syntax for click events -->
+                        <!-- removeItem(index) calls the component method with the item's array index -->
+                        <button
+                          @click="removeItem(index)"
+                          class="btn btn-sm btn-danger"
+                        >
+                          <!-- Bootstrap glyphicon for trash/delete icon -->
+                          <span class="glyphicon glyphicon-trash"></span>
+                        </button>
+                      </td>
+                    </tr>
+
+                    <!-- Empty cart message row -->
+                    <!-- v-show conditionally displays this row only when cart is empty -->
+                    <tr v-show="items.length === 0">
+                      <!-- colspan="4" makes this cell span across all 4 columns -->
+                      <td colspan="4" class="text-center">Cart is empty</td>
+                    </tr>
+
+                    <!-- Cart total row -->
+                    <!-- v-show displays this row only when cart contains items -->
+                    <tr v-show="items.length > 0">
+                      <td></td>
+                      <!-- Empty cell for alignment -->
+                      <td class="text-right">Cart Total</td>
+                      <!-- Total is a computed property from the shopping-cart component -->
+                      <td class="text-right">${{ Total | formatCurrency }}</td>
+                      <td></td>
+                      <!-- Empty cell for alignment -->
+                    </tr>
+                  </table>
+                </div>
+              </shopping-cart>
+            </div>
+            <!-- Modal Footer with action buttons -->
+            <div class="modal-footer">
+              <!-- Close modal button -->
+              <!-- Bootstrap 'btn-default' provides standard gray button styling -->
+              <button
+                type="button"
+                class="btn btn-default"
+                data-dismiss="modal"
+              >
+                Close
+              </button>
+
+              <!-- Proceed to checkout button -->
+              <!-- @click calls the proceedToPayment method when clicked -->
+              <!-- :disabled uses Vue binding to disable button when cart is empty -->
+              <!-- data-dismiss closes the current modal before opening payment modal -->
+              <button
+                type="button"
+                class="btn btn-success"
+                @click="proceedToPayment"
+                :disabled="cartItems.length === 0"
+                data-dismiss="modal"
+              >
+                Confirm Order
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===========================================
+           PAYMENT PROCESSING MODAL
+           =========================================== -->
+
+      <!-- Payment modal for collecting customer payment information -->
+      <!-- This modal appears after user confirms their cart order -->
+      <div
+        class="modal fade"
+        id="paymentModal"
+        tabindex="-1"
+        role="dialog"
+        aria-labelledby="paymentModalLabel"
+      >
+        <div class="modal-dialog" role="document">
+          <div class="modal-content">
+            <!-- Payment modal header -->
+            <div class="modal-header">
+              <!-- Close button for payment modal -->
+              <button
+                type="button"
+                class="close"
+                data-dismiss="modal"
+                aria-label="Close"
+              >
+                <span aria-hidden="true">&times;</span>
+              </button>
+              <h4 class="modal-title" id="paymentModalLabel">
+                Payment Information
+              </h4>
+            </div>
+            <!-- Payment modal body with two-column layout -->
+            <div class="modal-body">
+              <!-- Bootstrap row for responsive two-column layout -->
+              <div class="row">
+                <!-- LEFT COLUMN: Order Summary -->
+                <!-- col-md-6 creates a half-width column on medium screens and larger -->
+                <div class="col-md-6">
+                  <h5>Order Summary</h5>
+                  <!-- Order summary container with custom styling -->
+                  <div class="order-summary">
+                    <!-- Loop through orderItems (snapshot of cart at checkout time) -->
+                    <!-- orderItems prevents cart changes from affecting the payment summary -->
+                    <div
+                      v-for="item in orderItems"
+                      :key="item.id"
+                      class="order-item"
+                    >
+                      <!-- Product name -->
+                      <span class="item-name">{{ item.title }}</span>
+
+                      <!-- Quantity and unit price display -->
+                      <!-- Shows format like "2 x $1,000.00" -->
+                      <span class="item-details"
+                        >{{ item.qty }} x ${{ item.price | formatCurrency
+                        }}</span
+                      >
+
+                      <!-- Line total (quantity × unit price) -->
+                      <span class="item-total"
+                        >${{ (item.qty * item.price) | formatCurrency }}</span
+                      >
+                    </div>
+
+                    <!-- Horizontal rule separator -->
+                    <hr />
+
+                    <!-- Grand total section -->
+                    <div class="total-section">
+                      <!-- orderTotal is calculated when user proceeds to payment -->
+                      <strong>Total: ${{ orderTotal | formatCurrency }}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- RIGHT COLUMN: Payment Form -->
+                <!-- Second half-width column for payment form -->
+                <div class="col-md-6">
+                  <h5>Payment Details</h5>
+
+                  <!-- Payment form with Vue.js event handling -->
+                  <!-- @submit.prevent prevents default form submission and allows Vue to handle it -->
+                  <form @submit.prevent="processPayment">
+                    <!-- Cardholder Name Field -->
+                    <div class="form-group">
+                      <label for="cardName">Cardholder Name</label>
+                      <!-- v-model creates two-way data binding with paymentForm.cardName -->
+                      <!-- required attribute provides basic HTML5 validation -->
+                      <input
+                        type="text"
+                        id="cardName"
+                        v-model="paymentForm.cardName"
+                        class="form-control"
+                        required
+                        placeholder="John Doe"
+                      />
+                    </div>
+
+                    <!-- Credit Card Number Field -->
+                    <div class="form-group">
+                      <label for="cardNumber">Card Number</label>
+                      <!-- @input="formatCardNumber" calls formatting function on every input change -->
+                      <!-- maxlength="19" allows for 16 digits + 3 spaces (formatted as 1234 5678 9012 3456) -->
+                      <input
+                        type="text"
+                        id="cardNumber"
+                        v-model="paymentForm.cardNumber"
+                        class="form-control"
+                        required
+                        placeholder="1234 5678 9012 3456"
+                        maxlength="19"
+                        @input="formatCardNumber"
+                      />
+                    </div>
+
+                    <!-- Expiry Date and CVV Row -->
+                    <!-- Bootstrap row for side-by-side layout of expiry and CVV -->
+                    <div class="row">
+                      <!-- Expiry Date (left half of row) -->
+                      <div class="col-md-6">
+                        <div class="form-group">
+                          <label for="expiryDate">Expiry Date</label>
+                          <!-- @input="formatExpiryDate" automatically formats as MM/YY -->
+                          <!-- maxlength="5" allows for MM/YY format (2 digits + slash + 2 digits) -->
+                          <input
+                            type="text"
+                            id="expiryDate"
+                            v-model="paymentForm.expiryDate"
+                            class="form-control"
+                            required
+                            placeholder="MM/YY"
+                            maxlength="5"
+                            @input="formatExpiryDate"
+                          />
+                        </div>
+                      </div>
+
+                      <!-- CVV/Security Code (right half of row) -->
+                      <div class="col-md-6">
+                        <div class="form-group">
+                          <label for="cvv">CVV</label>
+                          <!-- maxlength="4" accommodates both 3-digit and 4-digit security codes -->
+                          <input
+                            type="text"
+                            id="cvv"
+                            v-model="paymentForm.cvv"
+                            class="form-control"
+                            required
+                            placeholder="123"
+                            maxlength="4"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Email Address Field -->
+                    <div class="form-group">
+                      <label for="email">Email Address</label>
+                      <!-- type="email" provides basic email format validation -->
+                      <input
+                        type="email"
+                        id="email"
+                        v-model="paymentForm.email"
+                        class="form-control"
+                        required
+                        placeholder="john@example.com"
+                      />
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+            <!-- Payment modal footer with action buttons -->
+            <div class="modal-footer">
+              <!-- Cancel payment button -->
+              <button
+                type="button"
+                class="btn btn-default"
+                data-dismiss="modal"
+              >
+                Cancel
+              </button>
+
+              <!-- Process payment button with dynamic behavior -->
+              <!-- :disabled uses Vue binding to control button state based on form validation and processing status -->
+              <!-- isPaymentFormValid is a computed property that checks all required fields -->
+              <!-- isProcessing prevents double-submission during payment processing -->
+              <button
+                type="button"
+                class="btn btn-success"
+                @click="processPayment"
+                :disabled="!isPaymentFormValid || isProcessing"
+              >
+                <!-- Conditional text display using Vue directives -->
+                <!-- v-if shows "Processing..." during payment processing -->
+                <!-- v-else shows the payment amount when not processing -->
+                <span v-if="isProcessing">Processing...</span>
+                <span v-else>Pay ${{ orderTotal | formatCurrency }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===========================================
+           SUCCESS CONFIRMATION MODAL
+           =========================================== -->
+
+      <!-- Success modal displayed after successful payment processing -->
+      <!-- modal-sm class makes this modal smaller than default for focused messaging -->
+      <div
+        class="modal fade"
+        id="successModal"
+        tabindex="-1"
+        role="dialog"
+        aria-labelledby="successModalLabel"
+      >
+        <div class="modal-dialog modal-sm" role="document">
+          <div class="modal-content">
+            <!-- Success modal header (no close button - forces user to use "Continue Shopping") -->
+            <div class="modal-header">
+              <h4 class="modal-title" id="successModalLabel">
+                Order Confirmed!
+              </h4>
+            </div>
+
+            <!-- Success message content -->
+            <div class="modal-body text-center">
+              <!-- Success icon using Bootstrap glyphicon -->
+              <div class="success-icon">
+                <!-- Large green checkmark icon to indicate success -->
+                <span
+                  class="glyphicon glyphicon-ok-circle"
+                  style="font-size: 48px; color: #5cb85c"
+                ></span>
+              </div>
+
+              <!-- Success messages -->
+              <p>Your order has been successfully processed.</p>
+              <!-- Display the generated order number for customer reference -->
+              <p><strong>Order ID: {{ orderNumber }}</strong></p>
+              <p>You will receive a confirmation email shortly.</p>
+            </div>
+
+            <!-- Success modal footer -->
+            <div class="modal-footer">
+              <!-- Continue shopping button that resets the entire cart and order state -->
+              <!-- @click="resetCart" clears all cart data to prepare for next shopping session -->
+              <button
+                type="button"
+                class="btn btn-success"
+                data-dismiss="modal"
+                @click="resetCart"
+              >
+                Continue Shopping
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===========================================
+           PRODUCT CATALOG DISPLAY
+           =========================================== -->
+
+      <!-- Bootstrap responsive grid for product display -->
+      <div class="row">
+        <!-- Loop through products array to create individual product cards -->
+        <!-- v-for creates a card for each product in the items array -->
+        <!-- col-xs-6 = 2 cards per row on extra small screens (mobile) -->
+        <!-- col-sm-3 = 4 cards per row on small screens and larger (tablet/desktop) -->
+        <div
+          class="col-xs-6 col-sm-3 text-center"
+          v-for="item in items"
+          :key="item.id"
+        >
+          <!-- Individual product card container -->
+          <div class="product-item">
+            <!-- Product image with dynamic source binding -->
+            <!-- :src="item.image" binds the src attribute to the product's image URL -->
+            <!-- img-responsive is Bootstrap class for responsive images -->
+            <img class="img-responsive" :src="item.image" alt="" />
+
+            <!-- Product title -->
+            <h5>{{ item.title }}</h5>
+
+            <!-- Product price with currency formatting and custom styling -->
+            <h6 class="product-price">${{ item.price | formatCurrency }}</h6>
+
+            <!-- Add to cart section -->
+            <div class="form-group">
+              <!-- Quantity input field -->
+              <!-- v-model.number creates two-way binding with automatic number conversion -->
+              <!-- This allows users to specify how many items to add to cart -->
+              <input
+                v-model.number="item.qty"
+                type="number"
+                class="form-control"
+                placeholder="Qty"
+                min="1"
+              />
+
+              <!-- Add to cart button -->
+              <!-- @click="addToCart(item)" passes the entire product object to the addToCart method -->
+              <!-- cart-button class provides full-width styling -->
+              <button
+                @click="addToCart(item)"
+                class="btn btn-sm btn-primary cart-button"
+              >
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- End of Vue app container -->
+
+    <!-- ===========================================
+         JAVASCRIPT SECTION - VUE.JS APPLICATION
+         =========================================== -->
+
+    <script>
+      /* ===========================================
+         PRODUCT DATA CONFIGURATION
+         =========================================== */
+
+      // Static product catalog array
+      // In a real-world application, this data would typically come from:
+      // - A REST API endpoint (e.g., GET /api/products)
+      // - A database query
+      // - A content management system
+      // - A static JSON file
+      const products = [
+        {
+          id: 1, // Unique identifier for the product (primary key)
+          title: "Macbook Pro", // Display name shown to customers
+          price: 2500.0, // Price in dollars (floating point for precision)
+          qty: 1, // Default quantity when adding to cart
+          image: "https://via.placeholder.com/150/007bff/ffffff?text=MacBook", // Placeholder image URL
+        },
+        {
+          id: 2,
+          title: "Asus ROG Gaming",
+          price: 1000.0,
+          qty: 1,
+          image: "https://via.placeholder.com/150/28a745/ffffff?text=ASUS",
+        },
+        {
+          id: 3,
+          title: "Amazon Kindle",
+          price: 150.0,
+          qty: 1,
+          image: "https://via.placeholder.com/150/ffc107/000000?text=Kindle",
+        },
+        {
+          id: 4,
+          title: "Another Product",
+          price: 10.0,
+          qty: 1,
+          image: "https://via.placeholder.com/150/6c757d/ffffff?text=Product",
+        },
+      ];
+
+      /* ===========================================
+         UTILITY FUNCTIONS
+         =========================================== */
+
+      /**
+       * Formats a number as currency with thousands separators and decimal places
+       * This function handles the complex logic of number formatting for currency display
+       *
+       * @param {number} n - The number to format
+       * @param {number} c - Number of decimal places (default: 2)
+       * @param {string} d - Decimal separator character (default: '.')
+       * @param {string} t - Thousands separator character (default: ',')
+       * @returns {string} Formatted number string
+       *
+       * Examples:
+       * formatNumber(1234.56) → "1,234.56"
+       * formatNumber(1000000) → "1,000,000.00"
+       * formatNumber(123) → "123.00"
+       */
+      function formatNumber(n, c, d, t) {
+        // Parameter validation and default assignment
+        var c = isNaN((c = Math.abs(c))) ? 2 : c, // Decimal places, default to 2
+          d = d === undefined ? "." : d, // Decimal separator, default to period
+          t = t === undefined ? "," : t, // Thousands separator, default to comma
+          s = n < 0 ? "-" : "", // Sign: negative or positive
+          i = String(parseInt((n = Math.abs(Number(n) || 0).toFixed(c)))), // Integer part as string
+          j = (j = i.length) > 3 ? j % 3 : 0; // Calculate position for first thousands separator
+
+        // Build the formatted string by concatenating parts
+        return (
+          s + // Add the sign (- or empty)
+          (j ? i.substr(0, j) + t : "") + // Add leading digits with separator if needed
+          i.substr(j).replace(/(\d{3})(?=\d)/g, "$1" + t) + // Add thousands separators every 3 digits
+          (c // Add decimal part if decimal places > 0
+            ? d +
+              Math.abs(n - i)
+                .toFixed(c)
+                .slice(2)
+            : "")
+        );
+      }
+
+      /* ===========================================
+         VUE.JS GLOBAL FILTERS
+         =========================================== */
+
+      /**
+       * Vue.js global filter for currency formatting
+       * Filters are a convenient way to apply common text formatting in templates
+       *
+       * Usage in templates: {{ price | formatCurrency }}
+       * Example: {{ 1234.56 | formatCurrency }} outputs "1,234.56"
+       *
+       * @param {number} value - The numeric value to format as currency
+       * @returns {string} Formatted currency string with 2 decimal places and comma separators
+       */
+      Vue.filter("formatCurrency", function (value) {
+        return formatNumber(value, 2, ".", ",");
+      });
+
+      /* ===========================================
+         VUE.JS CUSTOM COMPONENTS
+         =========================================== */
+
+      /**
+       * Shopping Cart Component
+       * This component handles the display and management of items in the shopping cart
+       * Uses inline-template to define the template directly in the HTML
+       *
+       * Props:
+       * - items: Array of cart items passed from parent component
+       *
+       * Computed Properties:
+       * - Total: Calculates the total price of all items in the cart
+       *
+       * Methods:
+       * - removeItem(index): Removes an item from the cart at the specified index
+       */
+      Vue.component("shopping-cart", {
+        // Define the props this component expects to receive
+        props: ["items"],
+
+        computed: {
+          /**
+           * Calculates the total price of all items in the cart
+           * This is a computed property, so it automatically recalculates
+           * whenever the cart items or their quantities change
+           *
+           * @returns {number} Total price of all cart items
+           */
+          Total() {
+            let total = 0;
+            // Iterate through each item in the cart
+            this.items.forEach((item) => {
+              // Add the line total (price × quantity) to the running total
+              total += item.price * item.qty;
+            });
+            return total;
+          },
+        },
+
+        methods: {
+          /**
+           * Removes an item from the cart
+           * Uses Vue's reactive array mutation method for proper reactivity
+           *
+           * @param {number} index - The array index of the item to remove
+           */
+          removeItem(index) {
+            // splice(index, 1) removes 1 item at the specified index
+            // This triggers Vue's reactivity system to update the UI
+            this.items.splice(index, 1);
+          },
+        },
+      });
+
+      /* ===========================================
+         MAIN VUE.JS APPLICATION INSTANCE
+         =========================================== */
+
+      /**
+       * Main Vue application instance
+       * This is the root component that controls the entire shopping cart application
+       * All reactive data, computed properties, and methods are defined here
+       */
+      const vm = new Vue({
+        // Mount the Vue instance to the DOM element with id="app"
+        el: "#app",
+
+        // Reactive data properties - these will trigger UI updates when changed
+        data: {
+          cartItems: [], // Array to store items added to cart
+          items: products.map((p) => ({ ...p })), // Create a copy of products for display (prevents direct mutation)
+          orderItems: [], // Snapshot of cart items at checkout time
+          orderTotal: 0, // Total amount for the current order
+          orderNumber: "", // Generated order confirmation number
+          isProcessing: false, // Flag to indicate payment processing state
+
+          // Payment form data object - stores all payment information
+          paymentForm: {
+            cardName: "", // Cardholder's full name
+            cardNumber: "", // Credit card number (will be formatted automatically)
+            expiryDate: "", // Card expiration date in MM/YY format
+            cvv: "", // Card verification value (security code)
+            email: "", // Customer's email address for receipt
+          },
+        },
+
+        /* ===========================================
+           COMPUTED PROPERTIES
+           =========================================== */
+
+        // Computed properties are cached and only re-evaluate when their dependencies change
+        computed: {
+          /**
+           * Calculates the total number of items in the cart
+           * This includes the quantity of each item (e.g., 2 laptops + 3 books = 5 total items)
+           * Used to display the cart count in the header button
+           *
+           * @returns {number} Total quantity of all items in cart
+           */
+          totalItems() {
+            return this.cartItems.reduce((accumulator, item) => {
+              // Add each item's quantity to the running total
+              return accumulator + item.qty;
+            }, 0); // Start the accumulator at 0
+          },
+
+          /**
+           * Validates the payment form to ensure all required fields are completed
+           * This computed property controls the disabled state of the payment button
+           *
+           * Validation checks:
+           * - All fields must have values
+           * - Card number must be at least 13 digits (excluding spaces)
+           * - CVV must be at least 3 digits
+           *
+           * @returns {boolean} True if form is valid and ready for submission
+           */
+          isPaymentFormValid() {
+            return (
+              this.paymentForm.cardName && // Cardholder name is required
+              this.paymentForm.cardNumber && // Card number is required
+              this.paymentForm.expiryDate && // Expiry date is required
+              this.paymentForm.cvv && // CVV is required
+              this.paymentForm.email && // Email is required
+              this.paymentForm.cardNumber.replace(/\s/g, "").length >= 13 && // Card number min length (remove spaces)
+              this.paymentForm.cvv.length >= 3 // CVV minimum length
+            );
+          },
+        },
+
+        /* ===========================================
+           METHODS (APPLICATION FUNCTIONS)
+           =========================================== */
+
+        // Methods contain the application's business logic and user interaction handlers
+        methods: {
+          /**
+           * Adds a product to the shopping cart
+           * Handles both new items and quantity updates for existing items
+           *
+           * Business Logic:
+           * 1. Check if item already exists in cart (by ID)
+           * 2. If exists: increase quantity by the amount being added
+           * 3. If new: add as new cart item
+           * 4. Reset product quantity input to 1
+           *
+           * @param {Object} itemToAdd - Product object containing id, title, price, qty, image
+           */
+          addToCart(itemToAdd) {
+            // Search for existing item in cart by matching product ID
+            let itemInCart = this.cartItems.find(
+              (item) => item.id === itemToAdd.id
+            );
+
+            if (itemInCart) {
+              // Item already exists in cart - increase its quantity
+              itemInCart.qty += itemToAdd.qty;
+            } else {
+              // New item - add to cart as a new entry
+              // Use spread operator {...itemToAdd} to create a copy and avoid reference issues
+              this.cartItems.push({ ...itemToAdd });
+            }
+
+            // Reset the product's quantity input back to 1 for next addition
+            itemToAdd.qty = 1;
+          },
+
+          /**
+           * Initiates the checkout process by preparing order data and opening payment modal
+           * Creates a snapshot of cart items to prevent changes during payment
+           *
+           * Process:
+           * 1. Validate cart is not empty
+           * 2. Create snapshot of cart items (prevents cart modifications affecting order)
+           * 3. Calculate total amount
+           * 4. Open payment modal
+           */
+          proceedToPayment() {
+            // Prevent proceeding if cart is empty
+            if (this.cartItems.length === 0) return;
+
+            // Create a snapshot of cart items at checkout time
+            // This prevents any cart modifications from affecting the order being processed
+            this.orderItems = [...this.cartItems];
+
+            // Calculate the total amount for this order
+            this.orderTotal = this.orderItems.reduce((total, item) => {
+              return total + item.price * item.qty;
+            }, 0);
+
+            // Open the payment modal using jQuery/Bootstrap modal method
+            $("#paymentModal").modal("show");
+          },
+
+          /**
+           * Formats credit card number with spaces for better readability
+           * Automatically called when user types in the card number field
+           *
+           * Formatting Rules:
+           * - Remove all existing spaces
+           * - Add space after every 4 digits
+           * - Limit to 19 characters total (16 digits + 3 spaces)
+           *
+           * Example: "1234567890123456" becomes "1234 5678 9012 3456"
+           */
+          formatCardNumber() {
+            // Remove all spaces from current input
+            let value = this.paymentForm.cardNumber.replace(/\s/g, "");
+
+            // Use regex to add space after every 4 characters, then trim trailing space
+            let formattedValue = value.replace(/(.{4})/g, "$1 ").trim();
+
+            // Update the form field with the formatted value
+            this.paymentForm.cardNumber = formattedValue;
+          },
+
+          /**
+           * Formats expiry date in MM/YY format
+           * Automatically called when user types in the expiry date field
+           *
+           * Formatting Rules:
+           * - Remove all non-digit characters
+           * - Insert slash after 2nd digit
+           * - Limit to MM/YY format (5 characters total)
+           *
+           * Example: "1225" becomes "12/25"
+           */
+          formatExpiryDate() {
+            // Remove all non-digit characters using regex
+            let value = this.paymentForm.expiryDate.replace(/\D/g, "");
+
+            // If we have at least 2 digits, format as MM/YY
+            if (value.length >= 2) {
+              // Take first 2 digits as month, next 2 as year
+              value = value.substring(0, 2) + "/" + value.substring(2, 4);
+            }
+
+            // Update the form field with formatted value
+            this.paymentForm.expiryDate = value;
+          },
+
+          /**
+           * Processes the payment (simulated for demo purposes)
+           * In a real application, this would integrate with a payment processor like:
+           * - Stripe, PayPal, Square, etc.
+           * - Bank API
+           * - Payment gateway service
+           *
+           * Current Implementation:
+           * 1. Validate form and processing state
+           * 2. Set processing flag to show loading state
+           * 3. Simulate 2-second payment processing delay
+           * 4. Generate random order number
+           * 5. Show success modal
+           */
+          processPayment() {
+            // Prevent processing if form is invalid or already processing
+            if (!this.isPaymentFormValid || this.isProcessing) return;
+
+            // Set processing state to true (shows "Processing..." button text)
+            this.isProcessing = true;
+
+            // Simulate payment processing with setTimeout
+            // In a real app, this would be an API call to a payment processor
+            setTimeout(() => {
+              // Reset processing state
+              this.isProcessing = false;
+
+              // Generate a random order number for customer reference
+              // Format: "ORD-" + 9 random uppercase alphanumeric characters
+              this.orderNumber =
+                "ORD-" + Math.random().toString(36).substr(2, 9).toUpperCase();
+
+              // Hide payment modal and show success confirmation
+              $("#paymentModal").modal("hide");
+              $("#successModal").modal("show");
+            }, 2000); // 2-second delay to simulate processing time
+          },
+
+          /**
+           * Resets the entire application state after successful order completion
+           * Clears all cart data and form inputs to prepare for next shopping session
+           * Called when user clicks "Continue Shopping" after successful order
+           *
+           * Reset Actions:
+           * 1. Clear cart items array
+           * 2. Clear order-related data
+           * 3. Reset payment form to empty state
+           * 4. Reset order number and total
+           */
+          resetCart() {
+            // Clear the shopping cart
+            this.cartItems = [];
+
+            // Clear order-related data
+            this.orderItems = [];
+            this.orderTotal = 0;
+            this.orderNumber = "";
+
+            // Reset payment form to initial empty state
+            this.paymentForm = {
+              cardName: "",
+              cardNumber: "",
+              expiryDate: "",
+              cvv: "",
+              email: "",
+            };
+          },
+        }, // End of methods
+      }); // End of Vue instance
+    </script>
+  </body>
+</html>
